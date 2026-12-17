@@ -149,6 +149,8 @@ def render_wake(wake: Wake, occurrence: Occurrence, session: Session, *, clock: 
         # Escape all tags, not just a literal closing fence, then bound the final
         # UTF-8 bytes so multibyte input cannot exceed the 2 KiB prompt budget.
         text = escape_text(text).encode("utf-8")[:2048].decode("utf-8", errors="ignore")
+        # The byte cut can land inside an escape the escaping just added, leaving "&am" or a bare "&".
+        text = re.sub(r"&[#0-9a-zA-Z]*\Z", "", text)
         source = html.escape(wake.kind, quote=True)
         lines += [f'<wake-payload source="{source}" trust="untrusted">', text, "</wake-payload>"]
     respond = 'call pulse(action="respond", outcome=…, notify=true|false, summary=…); notify is required.'

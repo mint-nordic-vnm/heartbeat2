@@ -1,5 +1,6 @@
 from dataclasses import replace
 from datetime import datetime
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -55,6 +56,24 @@ def test_I20_payload_fence_escaped_and_utf8_bounded(clock):
     assert "&lt;/wake-payload&gt;" in body
     assert len(body.encode("utf-8")) <= 2048
     assert "stop checking in" not in result
+
+
+@pytest.mark.parametrize("pad", range(2043, 2049))
+def test_payload_cut_does_not_split_an_escape(clock, pad):
+    wake, occ, session = records(clock)
+    result = render_wake(replace(wake, kind="file"), occ, session, clock=clock, timezone="UTC",
+                         payload="x" * pad + "&" + "tail")
+    body = result.split('trust="untrusted">\n')[1].split("\n</wake-payload>")[0]
+    assert len(body.encode("utf-8")) <= 2048
+    assert not re.search(r"&[#0-9a-zA-Z]*\Z", body)
+
+
+def test_payload_cut_keeps_a_whole_escape(clock):
+    wake, occ, session = records(clock)
+    result = render_wake(replace(wake, kind="file"), occ, session, clock=clock, timezone="UTC",
+                         payload="x" * 2043 + "&" + "tail")
+    body = result.split('trust="untrusted">\n')[1].split("\n</wake-payload>")[0]
+    assert body.endswith("&amp;")
 
 
 def test_optional_fields_late_governor_and_owner(clock):
